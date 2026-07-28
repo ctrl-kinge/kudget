@@ -1,11 +1,18 @@
 package com.kudget
 
+import com.kudget.error.ValidationException
+import com.kudget.model.ErrorResponse
+import com.kudget.repository.InMemoryCategoryRepository
+import com.kudget.routes.categoryRoutes
+import com.kudget.service.CategoryService
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -19,10 +26,24 @@ fun Application.module() {
     install(ContentNegotiation) {
         json()
     }
+    install(StatusPages) {
+        // Domain validation failures become 400s here, so routes and
+        // services never touch HTTP status codes. Expanded in Phase 4.
+        exception<ValidationException> { call, cause ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse(cause.message ?: "invalid request"),
+            )
+        }
+    }
+
+    val categoryService = CategoryService(InMemoryCategoryRepository())
+
     routing {
         get("/health") {
             call.respond(HealthStatus("ok"))
         }
+        categoryRoutes(categoryService)
     }
 }
 

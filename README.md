@@ -15,7 +15,7 @@ autoconfiguration magic.
 ## Roadmap
 
 - [x] **Phase 1 — Scaffold:** Gradle/Ktor project, `/health`, CI on JDK 21
-- [ ] **Phase 2 — Categories:** model → repository → service → routes (+ tests)
+- [x] **Phase 2 — Categories:** model → repository → service → routes (+ tests)
 - [ ] **Phase 3 — Transactions:** same slice + `?month=YYYY-MM` filtering
 - [ ] **Phase 4 — Summary + validation:** `/summary` aggregation, error handling
 - [ ] **Phase 5 — Ship it:** Postgres + Docker + deploy

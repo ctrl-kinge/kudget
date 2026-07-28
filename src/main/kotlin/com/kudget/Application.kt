@@ -3,8 +3,11 @@ package com.kudget
 import com.kudget.error.ValidationException
 import com.kudget.model.ErrorResponse
 import com.kudget.repository.InMemoryCategoryRepository
+import com.kudget.repository.InMemoryTransactionRepository
 import com.kudget.routes.categoryRoutes
+import com.kudget.routes.transactionRoutes
 import com.kudget.service.CategoryService
+import com.kudget.service.TransactionService
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -37,13 +40,19 @@ fun Application.module() {
         }
     }
 
-    val categoryService = CategoryService(InMemoryCategoryRepository())
+    // Both services share one category repository so transactions can
+    // validate against the same categories the category routes create.
+    val categoryRepository = InMemoryCategoryRepository()
+    val transactionRepository = InMemoryTransactionRepository()
+    val categoryService = CategoryService(categoryRepository)
+    val transactionService = TransactionService(transactionRepository, categoryRepository)
 
     routing {
         get("/health") {
             call.respond(HealthStatus("ok"))
         }
         categoryRoutes(categoryService)
+        transactionRoutes(transactionService)
     }
 }
 

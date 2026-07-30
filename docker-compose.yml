@@ -1,0 +1,8 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    restart: on-failure
+    # Persistence is still in-memory (Phase 5 Postgres step adds a db
+    # service here and swaps the repositories behind their interfaces).

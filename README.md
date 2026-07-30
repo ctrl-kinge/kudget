@@ -18,7 +18,7 @@ autoconfiguration magic.
 - [x] **Phase 2 — Categories:** model → repository → service → routes (+ tests)
 - [x] **Phase 3 — Transactions:** same slice + `?month=YYYY-MM` filtering
 - [x] **Phase 4 — Summary + validation:** `/summary` aggregation, error handling
-- [ ] **Phase 5 — Ship it:** Postgres + Docker + deploy
+- [ ] **Phase 5 — Ship it:** Docker ✅ · Postgres persistence ⬜ · deploy ⬜
 
 ## Architecture
 
@@ -55,3 +55,18 @@ Requires a JDK (21+). The Gradle wrapper handles Gradle itself.
 ```bash
 curl localhost:8080/health      # {"status":"ok"}
 ```
+
+### With Docker
+
+A multi-stage build compiles the app distribution (`installDist`) and
+runs it on a JRE-only, non-root image:
+
+```bash
+docker compose up --build        # http://localhost:8080
+# or
+docker build -t kudget . && docker run -p 8080:8080 kudget
+```
+
+CI builds this image and smoke-tests `/health` on every push. Storage is
+still in-memory — the Postgres step of Phase 5 swaps the repositories
+behind their interfaces and adds a `db` service to the compose file.

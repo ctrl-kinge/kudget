@@ -5,8 +5,10 @@ import com.kudget.model.ErrorResponse
 import com.kudget.repository.InMemoryCategoryRepository
 import com.kudget.repository.InMemoryTransactionRepository
 import com.kudget.routes.categoryRoutes
+import com.kudget.routes.summaryRoutes
 import com.kudget.routes.transactionRoutes
 import com.kudget.service.CategoryService
+import com.kudget.service.SummaryService
 import com.kudget.service.TransactionService
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -14,6 +16,7 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
@@ -30,12 +33,27 @@ fun Application.module() {
         json()
     }
     install(StatusPages) {
-        // Domain validation failures become 400s here, so routes and
-        // services never touch HTTP status codes. Expanded in Phase 4.
+        // Domain validation failures → 400, so routes and services never
+        // touch HTTP status codes.
         exception<ValidationException> { call, cause ->
             call.respond(
                 HttpStatusCode.BadRequest,
                 ErrorResponse(cause.message ?: "invalid request"),
+            )
+        }
+        // Malformed or incomplete request bodies (Ktor's receive<T>()
+        // failing to deserialize) → 400, not a leaked 500.
+        exception<BadRequestException> { call, _ ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse("malformed or invalid request body"),
+            )
+        }
+        // Anything unexpected → a clean 500 with no internal detail.
+        exception<Throwable> { call, _ ->
+            call.respond(
+                HttpStatusCode.InternalServerError,
+                ErrorResponse("internal server error"),
             )
         }
     }
@@ -46,6 +64,7 @@ fun Application.module() {
     val transactionRepository = InMemoryTransactionRepository()
     val categoryService = CategoryService(categoryRepository)
     val transactionService = TransactionService(transactionRepository, categoryRepository)
+    val summaryService = SummaryService(transactionService, categoryRepository)
 
     routing {
         get("/health") {
@@ -53,6 +72,7 @@ fun Application.module() {
         }
         categoryRoutes(categoryService)
         transactionRoutes(transactionService)
+        summaryRoutes(summaryService)
     }
 }
 

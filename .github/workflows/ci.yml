@@ -19,3 +19,31 @@ jobs:
 
       - name: Run tests
         run: ./gradlew test --no-daemon
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t kudget .
+
+      - name: Run container
+        run: docker run -d --name kudget -p 8080:8080 kudget
+
+      - name: Smoke test (poll /health for HTTP 200)
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/health > /dev/null; then
+              echo "health responded on attempt $i"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "health never returned 200"
+          docker logs kudget
+          exit 1
+
+      - name: Teardown
+        if: always()
+        run: docker rm -f kudget

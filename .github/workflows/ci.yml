@@ -47,3 +47,34 @@ jobs:
       - name: Teardown
         if: always()
         run: docker rm -f kudget
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bring up app + Postgres
+        run: docker compose up --build -d
+
+      - name: Smoke test the Postgres-backed persistence path
+        run: |
+          for i in $(seq 1 40); do
+            if curl -sf http://localhost:8080/health > /dev/null; then
+              echo "app up on attempt $i"
+              break
+            fi
+            sleep 3
+          done
+          # create a category and read it back — round-trips through Postgres
+          curl -sf -X POST http://localhost:8080/categories \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Groceries","type":"EXPENSE"}'
+          curl -sf http://localhost:8080/categories | grep -q Groceries
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v

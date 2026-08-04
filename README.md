@@ -18,7 +18,7 @@ autoconfiguration magic.
 - [x] **Phase 2 — Categories:** model → repository → service → routes (+ tests)
 - [x] **Phase 3 — Transactions:** same slice + `?month=YYYY-MM` filtering
 - [x] **Phase 4 — Summary + validation:** `/summary` aggregation, error handling
-- [ ] **Phase 5 — Ship it:** Docker ✅ · Postgres persistence ⬜ · deploy ⬜
+- [ ] **Phase 5 — Ship it:** Docker ✅ · Postgres persistence ✅ · deploy ⬜
 
 ## Architecture
 
@@ -67,6 +67,16 @@ docker compose up --build        # http://localhost:8080
 docker build -t kudget . && docker run -p 8080:8080 kudget
 ```
 
-CI builds this image and smoke-tests `/health` on every push. Storage is
-still in-memory — the Postgres step of Phase 5 swaps the repositories
-behind their interfaces and adds a `db` service to the compose file.
+CI builds this image and smoke-tests `/health` on every push.
+
+`docker compose up` runs the app against **PostgreSQL**: the
+`ExposedCategoryRepository` / `ExposedTransactionRepository` take over
+when a `DB_URL` is set (see below), while local `./gradlew run` and the
+test suite fall back to the in-memory repositories — same interfaces,
+chosen at startup.
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `DB_URL` | JDBC URL; absent → in-memory | *(unset)* |
+| `DB_USER` / `DB_PASSWORD` | credentials | empty |
+| `DB_DRIVER` | JDBC driver class | `org.postgresql.Driver` |

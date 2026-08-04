@@ -1,9 +1,14 @@
 package com.kudget
 
+import com.kudget.db.DatabaseFactory
 import com.kudget.error.ValidationException
 import com.kudget.model.ErrorResponse
+import com.kudget.repository.CategoryRepository
+import com.kudget.repository.ExposedCategoryRepository
+import com.kudget.repository.ExposedTransactionRepository
 import com.kudget.repository.InMemoryCategoryRepository
 import com.kudget.repository.InMemoryTransactionRepository
+import com.kudget.repository.TransactionRepository
 import com.kudget.routes.categoryRoutes
 import com.kudget.routes.summaryRoutes
 import com.kudget.routes.transactionRoutes
@@ -26,6 +31,25 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class HealthStatus(val status: String)
+
+/**
+ * Chooses persistence at startup: Exposed-backed repositories when a
+ * `DB_URL` is configured (Docker/production), otherwise the in-memory
+ * defaults (local runs and the test suite). Both satisfy the same
+ * interfaces, so nothing above this line changes.
+ */
+private fun repositories(): Pair<CategoryRepository, TransactionRepository> {
+    val url = System.getenv("DB_URL") ?: return (
+        InMemoryCategoryRepository() to InMemoryTransactionRepository()
+    )
+    DatabaseFactory.init(
+        url = url,
+        user = System.getenv("DB_USER") ?: "",
+        password = System.getenv("DB_PASSWORD") ?: "",
+        driver = System.getenv("DB_DRIVER") ?: "org.postgresql.Driver",
+    )
+    return ExposedCategoryRepository() to ExposedTransactionRepository()
+}
 
 /** Ktor application module — wiring lives here so tests can load it directly. */
 fun Application.module() {
@@ -60,8 +84,7 @@ fun Application.module() {
 
     // Both services share one category repository so transactions can
     // validate against the same categories the category routes create.
-    val categoryRepository = InMemoryCategoryRepository()
-    val transactionRepository = InMemoryTransactionRepository()
+    val (categoryRepository, transactionRepository) = repositories()
     val categoryService = CategoryService(categoryRepository)
     val transactionService = TransactionService(transactionRepository, categoryRepository)
     val summaryService = SummaryService(transactionService, categoryRepository)
